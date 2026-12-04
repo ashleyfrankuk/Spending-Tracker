@@ -617,17 +617,151 @@
       font-size: 13px;
       color: var(--text-secondary);
     }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      margin-bottom: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+    .tab {
+      flex: 1;
+      min-height: 44px;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 9px;
+    }
+    .tab:hover {
+      background: var(--hover-wash);
+    }
+    .tab[aria-selected="true"] {
+      background: var(--button-bg);
+      color: #fff;
+    }
+    .backup-card {
+      margin-top: 16px;
+    }
+
+    /* Savings & Investments */
+    .pot-card {
+      padding: 14px;
+      border: 1px solid var(--grid);
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+    .pot-card:first-child {
+      margin-top: 0;
+    }
+    .pot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      margin-bottom: 8px;
+    }
+    .pot-name {
+      font-weight: 700;
+      font-size: 16px;
+      overflow-wrap: anywhere;
+    }
+    .pot-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px 12px;
+      margin: 0 0 12px;
+    }
+    .pot-stat dt {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .pot-stat dd {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .pot-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .pot-card .meter {
+      margin: 0 0 10px;
+    }
+    .meter-fill.done {
+      background: var(--cat-3);
+    }
+    .status-icon.done {
+      background: var(--cat-3);
+      color: #fff;
+    }
+    .growth-note {
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .savings-note {
+      margin: 10px 0 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .sub-form {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px dashed var(--baseline);
+      border-radius: 10px;
+    }
+    @media (max-width: 480px) {
+      .field-row.stack-narrow {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .trend-plot.wide .column {
+      width: 20px;
+    }
+    .trend-plot.wide + .column-months span {
+      font-size: 10px;
+    }
+
+    @media (max-width: 800px) {
+      /* 16px stops iOS Safari zooming the page when a field is focused. */
+      input, select {
+        font-size: 16px;
+      }
+      .btn-small {
+        padding: 9px 12px;
+        min-height: 40px;
+      }
+      button {
+        min-height: 40px;
+      }
+      .card {
+        padding: 16px;
+      }
+    }
   </style>
 </head>
 <body>
   <header class="app-header">
     <div class="app-header-inner">
       <h1>Budget Tracker</h1>
-      <p>Your spending in SAR and ZAR</p>
+      <p>Your spending, savings and investments</p>
     </div>
   </header>
 
   <main class="layout">
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" class="tab" role="tab" id="tab-btn-spending" data-tab="spending" aria-controls="tab-spending" aria-selected="true">Spending</button>
+      <button type="button" class="tab" role="tab" id="tab-btn-savings" data-tab="savings" aria-controls="tab-savings" aria-selected="false">Savings &amp; Investments</button>
+    </div>
+
+    <div id="tab-spending" role="tabpanel" aria-labelledby="tab-btn-spending">
     <div class="card filter-row">
       <label>
         Showing
@@ -733,17 +867,6 @@
           </form>
           <p id="category-message" class="form-message"></p>
         </section>
-
-        <section class="card">
-          <h2>Backup</h2>
-          <p class="subtitle">Save your expenses, budget, recurring expenses and categories to a file, or restore them from one.</p>
-          <div class="button-row">
-            <button type="button" id="export-button" class="btn-secondary">Export expenses</button>
-            <button type="button" id="import-button" class="btn-secondary">Import expenses</button>
-          </div>
-          <input type="file" id="import-file" accept=".json,application/json" hidden>
-          <p id="backup-message" class="backup-message"></p>
-        </section>
       </div>
 
       <div class="column-stack">
@@ -767,6 +890,148 @@
         </section>
       </div>
     </div>
+    </div>
+
+    <div id="tab-savings" role="tabpanel" aria-labelledby="tab-btn-savings" hidden>
+      <section class="card summary-card">
+        <h2>Totals</h2>
+        <p class="subtitle">Each currency is totalled on its own. Nothing is converted.</p>
+        <div id="savings-summary"></div>
+      </section>
+
+      <div class="grid">
+        <div class="column-stack">
+          <section class="card">
+            <h2 id="pot-form-title">Add pot</h2>
+            <p class="subtitle">A pot is anything you save or invest into, e.g. Vanguard VWRA or Travel fund.</p>
+            <form id="pot-form">
+              <label>
+                Name
+                <input type="text" id="pot-name" maxlength="40" placeholder="e.g. Vanguard VWRA" required>
+              </label>
+              <div class="field-row">
+                <label>
+                  Currency
+                  <select id="pot-currency">
+                    <option>SAR</option>
+                    <option>ZAR</option>
+                    <option>USD</option>
+                  </select>
+                </label>
+                <label>
+                  Goal (optional)
+                  <input type="number" id="pot-goal" min="0.01" step="0.01" inputmode="decimal" placeholder="No goal">
+                </label>
+              </div>
+              <label>
+                Monthly target (optional)
+                <input type="number" id="pot-target" min="0.01" step="0.01" inputmode="decimal" placeholder="No target">
+              </label>
+              <div class="button-row">
+                <button type="submit" id="pot-submit" class="btn-primary">Add pot</button>
+                <button type="button" id="pot-cancel" class="btn-secondary" hidden>Cancel edit</button>
+              </div>
+              <p id="pot-message" class="form-message"></p>
+            </form>
+          </section>
+
+          <section class="card">
+            <h2 id="contribution-form-title">Add contribution</h2>
+            <p class="subtitle" id="contribution-subtitle">Money you put into a pot. This never counts towards your spending budget.</p>
+            <p class="empty" id="contribution-no-pots" hidden>Add a pot first.</p>
+            <form id="contribution-form">
+              <label>
+                Type
+                <select id="contribution-type">
+                  <option value="contribution">Contribution (money in)</option>
+                  <option value="withdrawal">Withdrawal (money out)</option>
+                </select>
+              </label>
+              <label>
+                Pot
+                <select id="contribution-pot" required></select>
+              </label>
+              <div class="field-row">
+                <label>
+                  Date
+                  <input type="date" id="contribution-date" required>
+                </label>
+                <label>
+                  Amount
+                  <input type="number" id="contribution-amount" min="0.01" step="0.01" inputmode="decimal" required>
+                </label>
+              </div>
+              <label>
+                Comment (optional)
+                <input type="text" id="contribution-note" maxlength="100" placeholder="e.g. Salary top-up">
+              </label>
+              <div class="button-row">
+                <button type="submit" id="contribution-submit" class="btn-primary">Add contribution</button>
+                <button type="button" id="contribution-cancel" class="btn-secondary" hidden>Cancel edit</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card">
+            <h2>Record value</h2>
+            <p class="subtitle">Once a month, enter what a pot is worth now. Saving the same month again replaces it.</p>
+            <p class="empty" id="value-no-pots" hidden>Add a pot first.</p>
+            <form id="value-form">
+              <label>
+                Pot
+                <select id="value-pot" required></select>
+              </label>
+              <div class="field-row stack-narrow">
+                <label>
+                  Month
+                  <input type="month" id="value-month" required>
+                </label>
+                <label>
+                  Current value
+                  <input type="number" id="value-amount" min="0" step="0.01" inputmode="decimal" required>
+                </label>
+              </div>
+              <div class="button-row">
+                <button type="submit" class="btn-primary">Save value</button>
+              </div>
+              <p id="value-message" class="form-message"></p>
+            </form>
+            <ul id="value-list" class="expense-list"></ul>
+          </section>
+        </div>
+
+        <div class="column-stack">
+          <section class="card">
+            <h2>Pots</h2>
+            <p class="subtitle" id="pots-subtitle"></p>
+            <div id="pot-list"></div>
+          </section>
+
+          <section class="card">
+            <h2>Contributions by month</h2>
+            <p class="subtitle">Last 12 months.</p>
+            <div id="savings-chart"></div>
+          </section>
+
+          <section class="card">
+            <h2 id="contributions-title">Contributions &amp; withdrawals</h2>
+            <p class="subtitle">Newest first.</p>
+            <ul id="contribution-list" class="expense-list"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <section class="card backup-card">
+      <h2>Backup</h2>
+      <p class="subtitle">Save everything (expenses, budget, recurring expenses, categories, savings and investments) to a file, or restore it from one.</p>
+      <div class="button-row">
+        <button type="button" id="export-button" class="btn-secondary">Export data</button>
+        <button type="button" id="import-button" class="btn-secondary">Import data</button>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <p id="backup-message" class="backup-message"></p>
+    </section>
   </main>
 
   <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
@@ -1575,6 +1840,7 @@
       renderRecurring();
       fillCategorySelect();
       renderCategories(expenses);
+      renderSavings();
     }
 
     monthFilter.addEventListener('change', function () {
@@ -1687,6 +1953,704 @@
       render();
     });
 
+    // ---------------------------------------------------------------------------------------------
+    // Savings & Investments. Stored under their own keys, so spending data, budgets and charts never see them.
+    // Contributions therefore never count towards the spending budget.
+    // Each pot has one currency; totals are per currency and nothing is ever converted.
+    // ---------------------------------------------------------------------------------------------
+    const POTS_KEY = 'savingsPots';
+    const CONTRIBUTIONS_KEY = 'savingsContributions';
+    const VALUES_KEY = 'savingsValues';
+    const TAB_KEY = 'activeTab';
+    const POT_CURRENCIES = ['SAR', 'ZAR', 'USD'];
+    const SAVINGS_CHART_MONTHS = 12;
+    const VALUE_LIST_LIMIT = 12;
+
+    function loadList(key) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(saved) ? saved : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveList(key, list) {
+      localStorage.setItem(key, JSON.stringify(list));
+    }
+
+    function newId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    function round2(number) {
+      return Math.round(number * 100) / 100;
+    }
+
+    function signedAmount(amount, currency) {
+      return (amount > 0 ? '+' : amount < 0 ? '−' : '') + formatAmount(Math.abs(amount), currency);
+    }
+
+    // Withdrawals are stored with the contributions, marked by type. Entries without a type are contributions.
+    function isWithdrawal(entry) {
+      return entry.type === 'withdrawal';
+    }
+
+    function findPot(pots, id) {
+      return pots.filter(function (pot) { return pot.id === id; })[0];
+    }
+
+    // Totals for one pot: all contributions, this month's contributions and its most recent recorded value.
+    function potStats(pot, contributions, values, month) {
+      let contributed = 0;
+      let withdrawn = 0;
+      let thisMonth = 0;
+      let contributionCount = 0;
+      contributions.forEach(function (entry) {
+        if (entry.potId !== pot.id) return;
+        contributionCount++;
+        // A withdrawal takes money out. It lowers the net but not this month's contributions.
+        if (isWithdrawal(entry)) {
+          withdrawn += entry.amount;
+          return;
+        }
+        contributed += entry.amount;
+        if (entry.date.slice(0, 7) === month) thisMonth += entry.amount;
+      });
+      let latest = null;
+      let valueCount = 0;
+      values.forEach(function (entry) {
+        if (entry.potId !== pot.id) return;
+        valueCount++;
+        if (!latest || entry.month > latest.month) latest = entry;
+      });
+      return {
+        contributed: round2(contributed),
+        withdrawn: round2(withdrawn),
+        net: round2(contributed - withdrawn),
+        thisMonth: round2(thisMonth),
+        latest: latest,
+        contributionCount: contributionCount,
+        valueCount: valueCount
+      };
+    }
+
+    function setTab(name) {
+      ['spending', 'savings'].forEach(function (tab) {
+        document.getElementById('tab-' + tab).hidden = tab !== name;
+        document.getElementById('tab-btn-' + tab).setAttribute('aria-selected', String(tab === name));
+      });
+      hideTip();
+      try {
+        localStorage.setItem(TAB_KEY, name);
+      } catch (e) {}
+    }
+
+    document.querySelectorAll('.tab').forEach(function (button) {
+      button.addEventListener('click', function () {
+        setTab(button.dataset.tab);
+        window.scrollTo(0, 0);
+      });
+    });
+
+    // --- Pots ---
+    const potForm = document.getElementById('pot-form');
+    const potMessage = document.getElementById('pot-message');
+    const potCurrencySelect = document.getElementById('pot-currency');
+    // Id of the pot loaded into the form, or null when adding a new one.
+    let editingPotId = null;
+
+    function fillPotSelect(select, pots) {
+      const current = select.value;
+      select.innerHTML = '';
+      pots.forEach(function (pot) {
+        const option = el('option', '', pot.name + ' (' + pot.currency + ')');
+        option.value = pot.id;
+        select.appendChild(option);
+      });
+      if (current && findPot(pots, current)) select.value = current;
+    }
+
+    function startEditPot(id) {
+      const pot = findPot(loadList(POTS_KEY), id);
+      if (!pot) return;
+      const stats = potStats(pot, loadList(CONTRIBUTIONS_KEY), loadList(VALUES_KEY), '');
+      editingPotId = id;
+      document.getElementById('pot-name').value = pot.name;
+      potCurrencySelect.value = pot.currency;
+      // Changing the currency of a pot that has entries would silently relabel that money.
+      potCurrencySelect.disabled = stats.contributionCount + stats.valueCount > 0;
+      document.getElementById('pot-goal').value = typeof pot.goal === 'number' ? pot.goal : '';
+      document.getElementById('pot-target').value = typeof pot.monthlyTarget === 'number' ? pot.monthlyTarget : '';
+      document.getElementById('pot-form-title').textContent = 'Edit pot';
+      document.getElementById('pot-submit').textContent = 'Save changes';
+      document.getElementById('pot-cancel').hidden = false;
+      potMessage.textContent = potCurrencySelect.disabled ? 'The currency is locked because this pot already has entries.' : '';
+      potForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('pot-name').focus({ preventScroll: true });
+    }
+
+    function stopEditPot() {
+      editingPotId = null;
+      potForm.reset();
+      potCurrencySelect.disabled = false;
+      document.getElementById('pot-form-title').textContent = 'Add pot';
+      document.getElementById('pot-submit').textContent = 'Add pot';
+      document.getElementById('pot-cancel').hidden = true;
+      potMessage.textContent = '';
+    }
+
+    document.getElementById('pot-cancel').addEventListener('click', stopEditPot);
+
+    potForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const pots = loadList(POTS_KEY);
+      const name = document.getElementById('pot-name').value.trim();
+      if (!name) {
+        potMessage.textContent = 'Enter a name.';
+        return;
+      }
+      const clash = pots.filter(function (pot) {
+        return pot.id !== editingPotId && pot.name.toLowerCase() === name.toLowerCase();
+      })[0];
+      if (clash) {
+        potMessage.textContent = '"' + clash.name + '" already exists.';
+        return;
+      }
+      const goal = document.getElementById('pot-goal').value;
+      const target = document.getElementById('pot-target').value;
+      const existing = editingPotId ? findPot(pots, editingPotId) : null;
+      const pot = {
+        id: existing ? existing.id : newId(),
+        name: name,
+        currency: existing ? existing.currency : potCurrencySelect.value
+      };
+      if (goal !== '' && Number(goal) > 0) pot.goal = Number(goal);
+      if (target !== '' && Number(target) > 0) pot.monthlyTarget = Number(target);
+      if (existing) pots[pots.indexOf(existing)] = pot;
+      else pots.push(pot);
+      saveList(POTS_KEY, pots);
+      stopEditPot();
+      render();
+    });
+
+    function deletePot(id) {
+      const pots = loadList(POTS_KEY);
+      const pot = findPot(pots, id);
+      if (!pot) return;
+      const stats = potStats(pot, loadList(CONTRIBUTIONS_KEY), loadList(VALUES_KEY), '');
+      if (stats.contributionCount + stats.valueCount > 0) {
+        const parts = [];
+        if (stats.contributionCount) parts.push(stats.contributionCount + (stats.contributionCount === 1 ? ' contribution/withdrawal entry' : ' contribution/withdrawal entries'));
+        if (stats.valueCount) parts.push(stats.valueCount + (stats.valueCount === 1 ? ' recorded value' : ' recorded values'));
+        if (!window.confirm('Delete "' + pot.name + '"?\n\nIt has ' + parts.join(' and ') + ', which will be deleted too. This cannot be undone.')) return;
+      }
+      saveList(POTS_KEY, pots.filter(function (entry) { return entry.id !== id; }));
+      saveList(CONTRIBUTIONS_KEY, loadList(CONTRIBUTIONS_KEY).filter(function (entry) { return entry.potId !== id; }));
+      saveList(VALUES_KEY, loadList(VALUES_KEY).filter(function (entry) { return entry.potId !== id; }));
+      if (editingPotId === id) stopEditPot();
+      if (editingContributionId && !loadList(CONTRIBUTIONS_KEY).some(function (entry) { return entry.id === editingContributionId; })) stopEditContribution();
+      render();
+    }
+
+    // A progress meter. Reaching the amount is shown with text, not just colour.
+    function savingsMeter(title, summary, ratio, note, done) {
+      const meter = el('div', 'meter');
+      const head = el('div', 'meter-head');
+      head.appendChild(el('strong', '', title));
+      head.appendChild(el('span', '', summary));
+      meter.appendChild(head);
+      const track = el('div', 'meter-track');
+      const fill = el('div', 'meter-fill' + (done ? ' done' : ''));
+      fill.style.width = Math.min(Math.max(ratio, 0), 1) * 100 + '%';
+      track.appendChild(fill);
+      meter.appendChild(track);
+      const noteLine = el('div', 'meter-note');
+      if (done) noteLine.appendChild(el('span', 'status-icon done', '✓'));
+      noteLine.appendChild(el('span', '', note));
+      meter.appendChild(noteLine);
+      return meter;
+    }
+
+    function renderPots(pots, contributions, values) {
+      const list = document.getElementById('pot-list');
+      list.innerHTML = '';
+      document.getElementById('pots-subtitle').textContent = pots.length
+        ? pots.length + (pots.length === 1 ? ' pot' : ' pots')
+        : '';
+      const month = today().slice(0, 7);
+
+      pots.forEach(function (pot) {
+        const stats = potStats(pot, contributions, values, month);
+        const card = el('div', 'pot-card');
+
+        const head = el('div', 'pot-head');
+        head.appendChild(el('span', 'pot-name', pot.name));
+        head.appendChild(el('span', 'tag', pot.currency));
+        card.appendChild(head);
+
+        const statList = el('dl', 'pot-stats');
+        function addStat(label, value, extra) {
+          const stat = el('div', 'pot-stat');
+          stat.appendChild(el('dt', '', label));
+          stat.appendChild(el('dd', '', value));
+          if (extra) stat.appendChild(extra);
+          statList.appendChild(stat);
+        }
+        addStat('Net contributed', formatAmount(stats.net, pot.currency),
+          stats.withdrawn > 0
+            ? el('div', 'growth-note', formatAmount(stats.contributed, pot.currency) + ' in, ' + formatAmount(stats.withdrawn, pot.currency) + ' out')
+            : null);
+        if (stats.latest) {
+          addStat('Latest value (' + monthLabel(stats.latest.month) + ')', formatAmount(stats.latest.value, pot.currency));
+          const growth = round2(stats.latest.value - stats.net);
+          let text = (growth > 0 ? 'Gain ' : growth < 0 ? 'Loss ' : '') + signedAmount(growth, pot.currency);
+          if (stats.net > 0 && growth !== 0) text += ' (' + (growth > 0 ? '+' : '−') + Math.abs(growth / stats.net * 100).toFixed(1) + '%)';
+          const note = el('div', 'growth-note', growth < 0 ? '▼ down' : growth > 0 ? '▲ up' : 'No change');
+          if (growth < 0) note.style.color = 'var(--critical-text)';
+          addStat('Growth', text, note);
+        } else {
+          addStat('Latest value', 'Not recorded yet');
+        }
+        card.appendChild(statList);
+
+        if (typeof pot.goal === 'number') {
+          // Progress uses the recorded value when there is one, otherwise what has been contributed.
+          const basis = stats.latest ? stats.latest.value : stats.net;
+          const ratio = basis / pot.goal;
+          const done = round2(basis) >= pot.goal;
+          const percent = Math.floor(ratio * 100);
+          card.appendChild(savingsMeter(
+            'Goal',
+            formatAmount(basis, pot.currency) + ' of ' + formatAmount(pot.goal, pot.currency) + ' (' + percent + '%)',
+            ratio,
+            (done ? 'Goal reached' : formatAmount(round2(pot.goal - basis), pot.currency) + ' to go') +
+              (stats.latest ? '' : ' (based on net contributions, no value recorded yet)'),
+            done
+          ));
+        }
+
+        if (typeof pot.monthlyTarget === 'number') {
+          const done = stats.thisMonth >= pot.monthlyTarget;
+          card.appendChild(savingsMeter(
+            'This month (' + monthLabel(month) + ')',
+            formatAmount(stats.thisMonth, pot.currency) + ' of ' + formatAmount(pot.monthlyTarget, pot.currency),
+            stats.thisMonth / pot.monthlyTarget,
+            done ? 'Target reached' : formatAmount(round2(pot.monthlyTarget - stats.thisMonth), pot.currency) + ' to go',
+            done
+          ));
+        }
+
+        const actions = el('div', 'pot-actions');
+        function addAction(label, className, handler) {
+          const button = el('button', className + ' btn-small', label);
+          button.type = 'button';
+          button.setAttribute('aria-label', label + ' ' + pot.name);
+          button.addEventListener('click', handler);
+          actions.appendChild(button);
+        }
+        addAction('Add contribution', 'btn-secondary', function () {
+          stopEditContribution();
+          document.getElementById('contribution-pot').value = pot.id;
+          contributionForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('contribution-amount').focus({ preventScroll: true });
+        });
+        addAction('Withdraw', 'btn-secondary', function () {
+          stopEditContribution();
+          contributionTypeSelect.value = 'withdrawal';
+          syncContributionType();
+          document.getElementById('contribution-pot').value = pot.id;
+          contributionForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('contribution-amount').focus({ preventScroll: true });
+        });
+        addAction('Record value', 'btn-secondary', function () {
+          document.getElementById('value-pot').value = pot.id;
+          valueForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('value-amount').focus({ preventScroll: true });
+        });
+        addAction('Edit', 'btn-secondary', function () { startEditPot(pot.id); });
+        addAction('Delete', 'btn-danger', function () { deletePot(pot.id); });
+        card.appendChild(actions);
+        list.appendChild(card);
+      });
+
+      if (!pots.length) list.appendChild(el('p', 'empty', 'No pots yet. Add one using the form.'));
+    }
+
+    // --- Contributions ---
+    const contributionForm = document.getElementById('contribution-form');
+    // Id of the contribution loaded into the form, or null when adding a new one.
+    let editingContributionId = null;
+
+    const contributionTypeSelect = document.getElementById('contribution-type');
+
+    // Title, button and help text follow the chosen type.
+    function syncContributionType() {
+      const withdrawing = contributionTypeSelect.value === 'withdrawal';
+      const noun = withdrawing ? 'withdrawal' : 'contribution';
+      document.getElementById('contribution-form-title').textContent = (editingContributionId ? 'Edit ' : 'Add ') + noun;
+      document.getElementById('contribution-submit').textContent = editingContributionId ? 'Save changes' : 'Add ' + noun;
+      document.getElementById('contribution-subtitle').textContent = withdrawing
+        ? 'Money you take out of a pot, e.g. when you spend your Travel fund. It lowers the pot\'s net contributions.'
+        : 'Money you put into a pot. This never counts towards your spending budget.';
+    }
+
+    contributionTypeSelect.addEventListener('change', syncContributionType);
+
+    function startEditContribution(id) {
+      const entry = loadList(CONTRIBUTIONS_KEY).filter(function (item) { return item.id === id; })[0];
+      if (!entry) return;
+      editingContributionId = id;
+      contributionTypeSelect.value = isWithdrawal(entry) ? 'withdrawal' : 'contribution';
+      document.getElementById('contribution-pot').value = entry.potId;
+      document.getElementById('contribution-date').value = entry.date;
+      document.getElementById('contribution-amount').value = entry.amount;
+      document.getElementById('contribution-note').value = entry.note || '';
+      syncContributionType();
+      document.getElementById('contribution-cancel').hidden = false;
+      contributionForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('contribution-amount').focus({ preventScroll: true });
+    }
+
+    function stopEditContribution() {
+      editingContributionId = null;
+      const pot = document.getElementById('contribution-pot').value;
+      contributionForm.reset();
+      document.getElementById('contribution-pot').value = pot;
+      document.getElementById('contribution-date').value = today();
+      syncContributionType();
+      document.getElementById('contribution-cancel').hidden = true;
+    }
+
+    document.getElementById('contribution-cancel').addEventListener('click', stopEditContribution);
+
+    contributionForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const potId = document.getElementById('contribution-pot').value;
+      const amount = Number(document.getElementById('contribution-amount').value);
+      if (!findPot(loadList(POTS_KEY), potId) || !(amount > 0)) return;
+      const entry = {
+        id: editingContributionId || newId(),
+        potId: potId,
+        date: document.getElementById('contribution-date').value,
+        amount: amount
+      };
+      if (contributionTypeSelect.value === 'withdrawal') entry.type = 'withdrawal';
+      const note = document.getElementById('contribution-note').value.trim();
+      if (note) entry.note = note;
+      const contributions = loadList(CONTRIBUTIONS_KEY);
+      const at = contributions.map(function (item) { return item.id; }).indexOf(entry.id);
+      if (at === -1) contributions.push(entry);
+      else contributions[at] = entry;
+      saveList(CONTRIBUTIONS_KEY, contributions);
+      stopEditContribution();
+      render();
+    });
+
+    function deleteContribution(id) {
+      saveList(CONTRIBUTIONS_KEY, loadList(CONTRIBUTIONS_KEY).filter(function (entry) { return entry.id !== id; }));
+      if (editingContributionId === id) stopEditContribution();
+      render();
+    }
+
+    function renderContributions(pots, contributions) {
+      const list = document.getElementById('contribution-list');
+      list.innerHTML = '';
+      document.getElementById('contributions-title').textContent = 'Contributions & withdrawals (' + contributions.length + ')';
+      const sorted = contributions.slice().sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+        return 0;
+      });
+      sorted.forEach(function (entry) {
+        const pot = findPot(pots, entry.potId);
+        const item = el('li', 'expense-row');
+        const name = el('span', 'expense-category');
+        name.appendChild(el('span', '', pot ? pot.name : 'Unknown pot'));
+        if (pot) name.appendChild(el('span', 'tag', pot.currency));
+        if (isWithdrawal(entry)) name.appendChild(el('span', 'tag', 'Withdrawal'));
+        item.appendChild(name);
+        addNote(item, entry.note);
+        item.appendChild(el('span', 'expense-amount',
+          (isWithdrawal(entry) ? '\u2212' : '') + formatAmount(entry.amount, pot ? pot.currency : '')));
+        item.appendChild(el('span', 'expense-date', dayLabel(entry.date)));
+        const actions = el('span', 'expense-actions');
+        const editButton = el('button', 'btn-secondary btn-small', 'Edit');
+        editButton.type = 'button';
+        editButton.addEventListener('click', function () { startEditContribution(entry.id); });
+        const deleteButton = el('button', 'btn-danger btn-small', 'Delete');
+        deleteButton.type = 'button';
+        deleteButton.addEventListener('click', function () { deleteContribution(entry.id); });
+        actions.appendChild(editButton);
+        actions.appendChild(deleteButton);
+        item.appendChild(actions);
+        list.appendChild(item);
+      });
+      if (!sorted.length) list.appendChild(el('li', 'empty', 'No contributions or withdrawals yet. Add one using the form.'));
+    }
+
+    // --- Monthly values ---
+    const valueForm = document.getElementById('value-form');
+    const valueMessage = document.getElementById('value-message');
+
+    // One value per pot per month: saving a month again replaces it.
+    valueForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const potId = document.getElementById('value-pot').value;
+      const month = document.getElementById('value-month').value;
+      const raw = document.getElementById('value-amount').value;
+      const value = Number(raw);
+      if (!findPot(loadList(POTS_KEY), potId) || !/^\d{4}-\d{2}$/.test(month) || raw === '' || !(value >= 0)) {
+        valueMessage.textContent = 'Choose a pot and a month, and enter the value.';
+        return;
+      }
+      const values = loadList(VALUES_KEY);
+      const existing = values.filter(function (entry) { return entry.potId === potId && entry.month === month; })[0];
+      const replaced = !!existing;
+      if (existing) existing.value = value;
+      else values.push({ potId: potId, month: month, value: value });
+      saveList(VALUES_KEY, values);
+      document.getElementById('value-amount').value = '';
+      valueMessage.textContent = replaced ? 'Replaced the value for ' + monthLabel(month) + '.' : '';
+      render();
+    });
+
+    function deleteValue(potId, month) {
+      saveList(VALUES_KEY, loadList(VALUES_KEY).filter(function (entry) {
+        return !(entry.potId === potId && entry.month === month);
+      }));
+      render();
+    }
+
+    function renderValues(pots, values) {
+      const list = document.getElementById('value-list');
+      list.innerHTML = '';
+      const sorted = values.slice().sort(function (a, b) {
+        return a.month === b.month ? 0 : a.month < b.month ? 1 : -1;
+      });
+      sorted.slice(0, VALUE_LIST_LIMIT).forEach(function (entry) {
+        const pot = findPot(pots, entry.potId);
+        if (!pot) return;
+        const item = el('li', 'expense-row');
+        const name = el('span', 'expense-category');
+        name.appendChild(el('span', '', pot.name));
+        name.appendChild(el('span', 'tag', pot.currency));
+        item.appendChild(name);
+        item.appendChild(el('span', 'expense-amount', formatAmount(entry.value, pot.currency)));
+        item.appendChild(el('span', 'expense-date', monthLabel(entry.month)));
+        const actions = el('span', 'expense-actions');
+        const deleteButton = el('button', 'btn-danger btn-small', 'Delete');
+        deleteButton.type = 'button';
+        deleteButton.setAttribute('aria-label', 'Delete ' + monthLabel(entry.month) + ' value for ' + pot.name);
+        deleteButton.addEventListener('click', function () { deleteValue(entry.potId, entry.month); });
+        actions.appendChild(deleteButton);
+        item.appendChild(actions);
+        list.appendChild(item);
+      });
+      if (sorted.length > VALUE_LIST_LIMIT) {
+        list.appendChild(el('li', 'empty', 'Showing the latest ' + VALUE_LIST_LIMIT + ' of ' + sorted.length + ' recorded values.'));
+      }
+    }
+
+    // --- Totals and chart ---
+    function renderSavingsSummary(pots, contributions, values) {
+      const summary = document.getElementById('savings-summary');
+      summary.innerHTML = '';
+      const month = today().slice(0, 7);
+      const grid = el('div', 'summary-grid');
+      let partial = false;
+
+      POT_CURRENCIES.forEach(function (currency) {
+        const inCurrency = pots.filter(function (pot) { return pot.currency === currency; });
+        if (!inCurrency.length) return;
+        let net = 0;
+        let valued = 0;
+        let valuedContributed = 0;
+        let valuedPots = 0;
+        inCurrency.forEach(function (pot) {
+          const stats = potStats(pot, contributions, values, month);
+          net += stats.net;
+          if (stats.latest) {
+            valuedPots++;
+            valued += stats.latest.value;
+            valuedContributed += stats.net;
+          }
+        });
+        if (valuedPots < inCurrency.length) partial = true;
+
+        const item = el('div', 'summary-item');
+        item.appendChild(el('div', 'summary-currency', currency + ' net contributed'));
+        item.appendChild(el('div', 'summary-total', formatAmount(round2(net), currency)));
+        if (valuedPots) {
+          const growth = round2(valued - valuedContributed);
+          item.appendChild(el('div', 'summary-top', 'Latest value: ' + formatAmount(round2(valued), currency)));
+          item.appendChild(el('div', 'summary-top', 'Growth: ' + signedAmount(growth, currency) +
+            (growth > 0 ? ' (gain)' : growth < 0 ? ' (loss)' : '')));
+          if (valuedPots < inCurrency.length) {
+            item.appendChild(el('div', 'savings-note', 'Value and growth cover ' + valuedPots + ' of ' + inCurrency.length + ' pots.'));
+          }
+        } else {
+          item.appendChild(el('div', 'summary-top', 'No values recorded yet'));
+        }
+        grid.appendChild(item);
+      });
+
+      if (grid.children.length) summary.appendChild(grid);
+      else summary.appendChild(el('p', 'empty', 'Add a pot to see your totals.'));
+    }
+
+    // One column chart per currency: contributions in each of the last 12 months.
+    function renderSavingsChart(pots, contributions) {
+      const chart = document.getElementById('savings-chart');
+      chart.innerHTML = '';
+      const end = today().slice(0, 7);
+      const months = [];
+      for (let offset = 1 - SAVINGS_CHART_MONTHS; offset <= 0; offset++) months.push(addMonths(end, offset));
+
+      POT_CURRENCIES.forEach(function (currency) {
+        const ids = pots.filter(function (pot) { return pot.currency === currency; }).map(function (pot) { return pot.id; });
+        // The chart shows money put in; withdrawals are not subtracted from it.
+        const mine = contributions.filter(function (entry) { return ids.indexOf(entry.potId) !== -1 && !isWithdrawal(entry); });
+        if (!mine.length) return;
+        const values = months.map(function (month) {
+          let sum = 0;
+          mine.forEach(function (entry) {
+            if (entry.date.slice(0, 7) === month) sum += entry.amount;
+          });
+          return round2(sum);
+        });
+        const top = niceMax(Math.max.apply(null, values));
+
+        const block = el('div', 'chart-block');
+        const head = el('div', 'chart-head');
+        head.appendChild(el('span', 'chart-currency', currency));
+        block.appendChild(head);
+
+        const plot = el('div', 'trend-plot wide');
+        [0, 0.5, 1].forEach(function (fraction) {
+          const line = el('div', 'grid-line' + (fraction === 0 ? ' base' : ''));
+          line.style.bottom = fraction * 100 + '%';
+          line.appendChild(el('span', 'grid-label', compactNumber(top * fraction)));
+          plot.appendChild(line);
+        });
+        const columns = el('div', 'columns');
+        const labels = el('div', 'column-months');
+        months.forEach(function (month, i) {
+          const isCurrent = month === end;
+          const slot = el('div', 'column-slot');
+          const column = el('div', 'column' + (isCurrent ? ' current' : ''));
+          column.style.height = values[i] / top * 100 + '%';
+          if (isCurrent && values[i] > 0) column.appendChild(el('span', 'column-value', compactNumber(values[i])));
+          slot.appendChild(column);
+          attachTip(slot, monthLabel(month) + ': ' + formatAmount(values[i], currency));
+          columns.appendChild(slot);
+          labels.appendChild(el('span', isCurrent ? 'current' : '', shortMonthLabel(month)));
+        });
+        plot.appendChild(columns);
+        block.appendChild(plot);
+        block.appendChild(labels);
+        chart.appendChild(block);
+      });
+
+      if (!chart.children.length) chart.appendChild(el('p', 'empty', 'Add a contribution to see this chart.'));
+    }
+
+    function renderSavings() {
+      const pots = loadList(POTS_KEY);
+      const contributions = loadList(CONTRIBUTIONS_KEY);
+      const values = loadList(VALUES_KEY);
+      fillPotSelect(document.getElementById('contribution-pot'), pots);
+      fillPotSelect(document.getElementById('value-pot'), pots);
+      // The forms need a pot to save into.
+      [['contribution', contributionForm], ['value', valueForm]].forEach(function (pair) {
+        document.getElementById(pair[0] + '-no-pots').hidden = pots.length > 0;
+        pair[1].hidden = !pots.length;
+      });
+      renderSavingsSummary(pots, contributions, values);
+      renderPots(pots, contributions, values);
+      renderSavingsChart(pots, contributions);
+      renderContributions(pots, contributions);
+      renderValues(pots, values);
+    }
+
+    // Returns the savings data from a backup file: undefined if the file has none (backups made before
+    // savings existed), null if it has some but it isn't valid, otherwise cleaned copies of it.
+    function parseBackupSavings(text) {
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        return null;
+      }
+      if (!data || Array.isArray(data) || data.savings === undefined) return undefined;
+      const savings = data.savings;
+      if (!savings || !Array.isArray(savings.pots) || !Array.isArray(savings.contributions) || !Array.isArray(savings.values)) return null;
+      const isMonth = function (value) { return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value); };
+      const isDate = function (value) { return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value); };
+      const isPositive = function (value) { return typeof value === 'number' && isFinite(value) && value > 0; };
+      const ids = {};
+      const pots = [];
+      for (let i = 0; i < savings.pots.length; i++) {
+        const pot = savings.pots[i];
+        if (!pot || typeof pot.id !== 'string' || !pot.id || ids[pot.id] ||
+            typeof pot.name !== 'string' || !pot.name.trim() ||
+            POT_CURRENCIES.indexOf(pot.currency) === -1 ||
+            (pot.goal !== undefined && !isPositive(pot.goal)) ||
+            (pot.monthlyTarget !== undefined && !isPositive(pot.monthlyTarget))) return null;
+        ids[pot.id] = true;
+        const clean = { id: pot.id, name: pot.name.trim(), currency: pot.currency };
+        if (pot.goal !== undefined) clean.goal = pot.goal;
+        if (pot.monthlyTarget !== undefined) clean.monthlyTarget = pot.monthlyTarget;
+        pots.push(clean);
+      }
+      const contributionIds = {};
+      const contributions = [];
+      for (let i = 0; i < savings.contributions.length; i++) {
+        const entry = savings.contributions[i];
+        if (!entry || typeof entry.id !== 'string' || !entry.id || contributionIds[entry.id] ||
+            !ids[entry.potId] || !isDate(entry.date) || !isPositive(entry.amount) ||
+            (entry.note !== undefined && typeof entry.note !== 'string') ||
+            (entry.type !== undefined && entry.type !== 'withdrawal')) return null;
+        contributionIds[entry.id] = true;
+        const clean = { id: entry.id, potId: entry.potId, date: entry.date, amount: entry.amount };
+        if (entry.type) clean.type = entry.type;
+        if (entry.note) clean.note = entry.note;
+        contributions.push(clean);
+      }
+      const seen = {};
+      const values = [];
+      for (let i = 0; i < savings.values.length; i++) {
+        const entry = savings.values[i];
+        if (!entry || !ids[entry.potId] || !isMonth(entry.month) ||
+            typeof entry.value !== 'number' || !isFinite(entry.value) || entry.value < 0 ||
+            seen[entry.potId + '|' + entry.month]) return null;
+        seen[entry.potId + '|' + entry.month] = true;
+        values.push({ potId: entry.potId, month: entry.month, value: entry.value });
+      }
+      return { pots: pots, contributions: contributions, values: values };
+    }
+
+    // The "Investment" spending category was never used, so it is removed once, and only if nothing uses it.
+    // `list` is a category list; `used` are the expenses and recurring expenses that could be in it.
+    function withoutUnusedInvestment(list, used) {
+      return list.filter(function (category) {
+        return category.name.trim().toLowerCase() !== 'investment' ||
+          used.some(function (item) { return item.category === category.name; });
+      });
+    }
+
+    function removeUnusedInvestmentCategory() {
+      const FLAG = 'removedInvestmentCategory';
+      try {
+        if (localStorage.getItem(FLAG)) return;
+        const kept = withoutUnusedInvestment(categories, loadExpenses().concat(loadRecurring()));
+        if (kept.length !== categories.length) {
+          categories = kept;
+          saveCategories();
+        }
+        localStorage.setItem(FLAG, '1');
+      } catch (e) {}
+    }
+
     const backupMessage = document.getElementById('backup-message');
     const importFile = document.getElementById('import-file');
 
@@ -1695,12 +2659,17 @@
       const expenses = loadExpenses();
       const backup = {
         app: 'budget-tracker',
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         expenses: expenses,
         budget: loadBudget(),
         recurring: loadRecurring(),
-        categories: categories
+        categories: categories,
+        savings: {
+          pots: loadList(POTS_KEY),
+          contributions: loadList(CONTRIBUTIONS_KEY),
+          values: loadList(VALUES_KEY)
+        }
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const link = document.createElement('a');
@@ -1711,7 +2680,8 @@
       link.remove();
       // Give the browser a moment to start the download before freeing the file.
       setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
-      backupMessage.textContent = 'Exported ' + expenses.length + ' expense(s).';
+      backupMessage.textContent = 'Exported ' + expenses.length + ' expense(s), ' +
+        backup.savings.pots.length + ' pot(s) and ' + backup.savings.contributions.length + ' contribution/withdrawal entries.';
     });
 
     // Returns the expenses from a backup file, or null if the file isn't a valid backup.
@@ -1811,8 +2781,19 @@
         const expenses = parseBackup(reader.result);
         if (expenses === null) {
           backupMessage.textContent = 'Could not import "' + file.name + '": it is not a valid budget tracker backup. Nothing was changed.';
+        } else if (parseBackupSavings(reader.result) === null) {
+          backupMessage.textContent = 'Could not import "' + file.name + '": its savings data is not valid. Nothing was changed.';
         } else {
           saveExpenses(expenses);
+          // Backups made before savings existed have none, so the current savings are kept for those.
+          const savings = parseBackupSavings(reader.result);
+          if (savings !== undefined) {
+            saveList(POTS_KEY, savings.pots);
+            saveList(CONTRIBUTIONS_KEY, savings.contributions);
+            saveList(VALUES_KEY, savings.values);
+            stopEditPot();
+            stopEditContribution();
+          }
           // Older backups have no budget, so the current one is kept for those.
           const budget = parseBackupBudget(reader.result);
           if (budget !== null) {
@@ -1831,10 +2812,14 @@
               if (!findCategory(item.category)) categories.push({ name: item.category, color: nextColorSlot() });
             });
           }
+          // A backup made before savings existed may still list the unused "Investment" category.
+          if (savings === undefined) categories = withoutUnusedInvestment(categories, expenses.concat(loadRecurring()));
           saveCategories();
           stopEdit();
           render();
-          backupMessage.textContent = 'Imported ' + expenses.length + ' expense(s) from "' + file.name + '".';
+          backupMessage.textContent = 'Imported ' + expenses.length + ' expense(s)' +
+            (savings === undefined ? '' : ', ' + savings.pots.length + ' pot(s) and ' + savings.contributions.length + ' contribution/withdrawal entries') +
+            ' from "' + file.name + '".';
         }
         importFile.value = '';
       };
@@ -1846,7 +2831,15 @@
     });
 
     document.getElementById('date').value = today();
+    document.getElementById('contribution-date').value = today();
+    document.getElementById('value-month').value = today().slice(0, 7);
     fillBudgetInputs();
+    removeUnusedInvestmentCategory();
+    let startTab = 'spending';
+    try {
+      if (localStorage.getItem(TAB_KEY) === 'savings') startTab = 'savings';
+    } catch (e) {}
+    setTab(startTab);
     render();
   </script>
 </body>
