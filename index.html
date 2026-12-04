@@ -937,9 +937,16 @@
 
           <section class="card">
             <h2 id="contribution-form-title">Add contribution</h2>
-            <p class="subtitle">Money you put into a pot. This never counts towards your spending budget.</p>
+            <p class="subtitle" id="contribution-subtitle">Money you put into a pot. This never counts towards your spending budget.</p>
             <p class="empty" id="contribution-no-pots" hidden>Add a pot first.</p>
             <form id="contribution-form">
+              <label>
+                Type
+                <select id="contribution-type">
+                  <option value="contribution">Contribution (money in)</option>
+                  <option value="withdrawal">Withdrawal (money out)</option>
+                </select>
+              </label>
               <label>
                 Pot
                 <select id="contribution-pot" required></select>
@@ -1007,7 +1014,7 @@
           </section>
 
           <section class="card">
-            <h2 id="contributions-title">Contributions</h2>
+            <h2 id="contributions-title">Contributions &amp; withdrawals</h2>
             <p class="subtitle">Newest first.</p>
             <ul id="contribution-list" class="expense-list"></ul>
           </section>
@@ -1984,6 +1991,11 @@
       return (amount > 0 ? '+' : amount < 0 ? '−' : '') + formatAmount(Math.abs(amount), currency);
     }
 
+    // Withdrawals are stored with the contributions, marked by type. Entries without a type are contributions.
+    function isWithdrawal(entry) {
+      return entry.type === 'withdrawal';
+    }
+
     function findPot(pots, id) {
       return pots.filter(function (pot) { return pot.id === id; })[0];
     }
@@ -1991,12 +2003,18 @@
     // Totals for one pot: all contributions, this month's contributions and its most recent recorded value.
     function potStats(pot, contributions, values, month) {
       let contributed = 0;
+      let withdrawn = 0;
       let thisMonth = 0;
       let contributionCount = 0;
       contributions.forEach(function (entry) {
         if (entry.potId !== pot.id) return;
-        contributed += entry.amount;
         contributionCount++;
+        // A withdrawal takes money out. It lowers the net but not this month's contributions.
+        if (isWithdrawal(entry)) {
+          withdrawn += entry.amount;
+          return;
+        }
+        contributed += entry.amount;
         if (entry.date.slice(0, 7) === month) thisMonth += entry.amount;
       });
       let latest = null;
@@ -2008,6 +2026,8 @@
       });
       return {
         contributed: round2(contributed),
+        withdrawn: round2(withdrawn),
+        net: round2(contributed - withdrawn),
         thisMonth: round2(thisMonth),
         latest: latest,
         contributionCount: contributionCount,
@@ -2121,7 +2141,7 @@
       const stats = potStats(pot, loadList(CONTRIBUTIONS_KEY), loadList(VALUES_KEY), '');
       if (stats.contributionCount + stats.valueCount > 0) {
         const parts = [];
-        if (stats.contributionCount) parts.push(stats.contributionCount + (stats.contributionCount === 1 ? ' contribution' : ' contributions'));
+        if (stats.contributionCount) parts.push(stats.contributionCount + (stats.contributionCount === 1 ? ' contribution/withdrawal entry' : ' contribution/withdrawal entries'));
         if (stats.valueCount) parts.push(stats.valueCount + (stats.valueCount === 1 ? ' recorded value' : ' recorded values'));
         if (!window.confirm('Delete "' + pot.name + '"?\n\nIt has ' + parts.join(' and ') + ', which will be deleted too. This cannot be undone.')) return;
       }
@@ -2177,12 +2197,15 @@
           if (extra) stat.appendChild(extra);
           statList.appendChild(stat);
         }
-        addStat('Contributed', formatAmount(stats.contributed, pot.currency));
+        addStat('Net contributed', formatAmount(stats.net, pot.currency),
+          stats.withdrawn > 0
+            ? el('div', 'growth-note', formatAmount(stats.contributed, pot.currency) + ' in, ' + formatAmount(stats.withdrawn, pot.currency) + ' out')
+            : null);
         if (stats.latest) {
           addStat('Latest value (' + monthLabel(stats.latest.month) + ')', formatAmount(stats.latest.value, pot.currency));
-          const growth = round2(stats.latest.value - stats.contributed);
+          const growth = round2(stats.latest.value - stats.net);
           let text = (growth > 0 ? 'Gain ' : growth < 0 ? 'Loss ' : '') + signedAmount(growth, pot.currency);
-          if (stats.contributed > 0 && growth !== 0) text += ' (' + (growth > 0 ? '+' : '−') + Math.abs(growth / stats.contributed * 100).toFixed(1) + '%)';
+          if (stats.net > 0 && growth !== 0) text += ' (' + (growth > 0 ? '+' : '−') + Math.abs(growth / stats.net * 100).toFixed(1) + '%)';
           const note = el('div', 'growth-note', growth < 0 ? '▼ down' : growth > 0 ? '▲ up' : 'No change');
           if (growth < 0) note.style.color = 'var(--critical-text)';
           addStat('Growth', text, note);
@@ -2193,7 +2216,7 @@
 
         if (typeof pot.goal === 'number') {
           // Progress uses the recorded value when there is one, otherwise what has been contributed.
-          const basis = stats.latest ? stats.latest.value : stats.contributed;
+          const basis = stats.latest ? stats.latest.value : stats.net;
           const ratio = basis / pot.goal;
           const done = round2(basis) >= pot.goal;
           const percent = Math.floor(ratio * 100);
@@ -2202,7 +2225,7 @@
             formatAmount(basis, pot.currency) + ' of ' + formatAmount(pot.goal, pot.currency) + ' (' + percent + '%)',
             ratio,
             (done ? 'Goal reached' : formatAmount(round2(pot.goal - basis), pot.currency) + ' to go') +
-              (stats.latest ? '' : ' (based on contributions, no value recorded yet)'),
+              (stats.latest ? '' : ' (based on net contributions, no value recorded yet)'),
             done
           ));
         }
@@ -2232,6 +2255,14 @@
           contributionForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
           document.getElementById('contribution-amount').focus({ preventScroll: true });
         });
+        addAction('Withdraw', 'btn-secondary', function () {
+          stopEditContribution();
+          contributionTypeSelect.value = 'withdrawal';
+          syncContributionType();
+          document.getElementById('contribution-pot').value = pot.id;
+          contributionForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('contribution-amount').focus({ preventScroll: true });
+        });
         addAction('Record value', 'btn-secondary', function () {
           document.getElementById('value-pot').value = pot.id;
           valueForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2251,16 +2282,31 @@
     // Id of the contribution loaded into the form, or null when adding a new one.
     let editingContributionId = null;
 
+    const contributionTypeSelect = document.getElementById('contribution-type');
+
+    // Title, button and help text follow the chosen type.
+    function syncContributionType() {
+      const withdrawing = contributionTypeSelect.value === 'withdrawal';
+      const noun = withdrawing ? 'withdrawal' : 'contribution';
+      document.getElementById('contribution-form-title').textContent = (editingContributionId ? 'Edit ' : 'Add ') + noun;
+      document.getElementById('contribution-submit').textContent = editingContributionId ? 'Save changes' : 'Add ' + noun;
+      document.getElementById('contribution-subtitle').textContent = withdrawing
+        ? 'Money you take out of a pot, e.g. when you spend your Travel fund. It lowers the pot\'s net contributions.'
+        : 'Money you put into a pot. This never counts towards your spending budget.';
+    }
+
+    contributionTypeSelect.addEventListener('change', syncContributionType);
+
     function startEditContribution(id) {
       const entry = loadList(CONTRIBUTIONS_KEY).filter(function (item) { return item.id === id; })[0];
       if (!entry) return;
       editingContributionId = id;
+      contributionTypeSelect.value = isWithdrawal(entry) ? 'withdrawal' : 'contribution';
       document.getElementById('contribution-pot').value = entry.potId;
       document.getElementById('contribution-date').value = entry.date;
       document.getElementById('contribution-amount').value = entry.amount;
       document.getElementById('contribution-note').value = entry.note || '';
-      document.getElementById('contribution-form-title').textContent = 'Edit contribution';
-      document.getElementById('contribution-submit').textContent = 'Save changes';
+      syncContributionType();
       document.getElementById('contribution-cancel').hidden = false;
       contributionForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       document.getElementById('contribution-amount').focus({ preventScroll: true });
@@ -2272,8 +2318,7 @@
       contributionForm.reset();
       document.getElementById('contribution-pot').value = pot;
       document.getElementById('contribution-date').value = today();
-      document.getElementById('contribution-form-title').textContent = 'Add contribution';
-      document.getElementById('contribution-submit').textContent = 'Add contribution';
+      syncContributionType();
       document.getElementById('contribution-cancel').hidden = true;
     }
 
@@ -2290,6 +2335,7 @@
         date: document.getElementById('contribution-date').value,
         amount: amount
       };
+      if (contributionTypeSelect.value === 'withdrawal') entry.type = 'withdrawal';
       const note = document.getElementById('contribution-note').value.trim();
       if (note) entry.note = note;
       const contributions = loadList(CONTRIBUTIONS_KEY);
@@ -2310,7 +2356,7 @@
     function renderContributions(pots, contributions) {
       const list = document.getElementById('contribution-list');
       list.innerHTML = '';
-      document.getElementById('contributions-title').textContent = 'Contributions (' + contributions.length + ')';
+      document.getElementById('contributions-title').textContent = 'Contributions & withdrawals (' + contributions.length + ')';
       const sorted = contributions.slice().sort(function (a, b) {
         if (a.date !== b.date) return a.date < b.date ? 1 : -1;
         return 0;
@@ -2321,9 +2367,11 @@
         const name = el('span', 'expense-category');
         name.appendChild(el('span', '', pot ? pot.name : 'Unknown pot'));
         if (pot) name.appendChild(el('span', 'tag', pot.currency));
+        if (isWithdrawal(entry)) name.appendChild(el('span', 'tag', 'Withdrawal'));
         item.appendChild(name);
         addNote(item, entry.note);
-        item.appendChild(el('span', 'expense-amount', formatAmount(entry.amount, pot ? pot.currency : '')));
+        item.appendChild(el('span', 'expense-amount',
+          (isWithdrawal(entry) ? '\u2212' : '') + formatAmount(entry.amount, pot ? pot.currency : '')));
         item.appendChild(el('span', 'expense-date', dayLabel(entry.date)));
         const actions = el('span', 'expense-actions');
         const editButton = el('button', 'btn-secondary btn-small', 'Edit');
@@ -2337,7 +2385,7 @@
         item.appendChild(actions);
         list.appendChild(item);
       });
-      if (!sorted.length) list.appendChild(el('li', 'empty', 'No contributions yet. Add one using the form.'));
+      if (!sorted.length) list.appendChild(el('li', 'empty', 'No contributions or withdrawals yet. Add one using the form.'));
     }
 
     // --- Monthly values ---
@@ -2414,24 +2462,24 @@
       POT_CURRENCIES.forEach(function (currency) {
         const inCurrency = pots.filter(function (pot) { return pot.currency === currency; });
         if (!inCurrency.length) return;
-        let contributed = 0;
+        let net = 0;
         let valued = 0;
         let valuedContributed = 0;
         let valuedPots = 0;
         inCurrency.forEach(function (pot) {
           const stats = potStats(pot, contributions, values, month);
-          contributed += stats.contributed;
+          net += stats.net;
           if (stats.latest) {
             valuedPots++;
             valued += stats.latest.value;
-            valuedContributed += stats.contributed;
+            valuedContributed += stats.net;
           }
         });
         if (valuedPots < inCurrency.length) partial = true;
 
         const item = el('div', 'summary-item');
-        item.appendChild(el('div', 'summary-currency', currency + ' contributed'));
-        item.appendChild(el('div', 'summary-total', formatAmount(round2(contributed), currency)));
+        item.appendChild(el('div', 'summary-currency', currency + ' net contributed'));
+        item.appendChild(el('div', 'summary-total', formatAmount(round2(net), currency)));
         if (valuedPots) {
           const growth = round2(valued - valuedContributed);
           item.appendChild(el('div', 'summary-top', 'Latest value: ' + formatAmount(round2(valued), currency)));
@@ -2460,7 +2508,8 @@
 
       POT_CURRENCIES.forEach(function (currency) {
         const ids = pots.filter(function (pot) { return pot.currency === currency; }).map(function (pot) { return pot.id; });
-        const mine = contributions.filter(function (entry) { return ids.indexOf(entry.potId) !== -1; });
+        // The chart shows money put in; withdrawals are not subtracted from it.
+        const mine = contributions.filter(function (entry) { return ids.indexOf(entry.potId) !== -1 && !isWithdrawal(entry); });
         if (!mine.length) return;
         const values = months.map(function (month) {
           let sum = 0;
@@ -2559,9 +2608,11 @@
         const entry = savings.contributions[i];
         if (!entry || typeof entry.id !== 'string' || !entry.id || contributionIds[entry.id] ||
             !ids[entry.potId] || !isDate(entry.date) || !isPositive(entry.amount) ||
-            (entry.note !== undefined && typeof entry.note !== 'string')) return null;
+            (entry.note !== undefined && typeof entry.note !== 'string') ||
+            (entry.type !== undefined && entry.type !== 'withdrawal')) return null;
         contributionIds[entry.id] = true;
         const clean = { id: entry.id, potId: entry.potId, date: entry.date, amount: entry.amount };
+        if (entry.type) clean.type = entry.type;
         if (entry.note) clean.note = entry.note;
         contributions.push(clean);
       }
@@ -2630,7 +2681,7 @@
       // Give the browser a moment to start the download before freeing the file.
       setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
       backupMessage.textContent = 'Exported ' + expenses.length + ' expense(s), ' +
-        backup.savings.pots.length + ' pot(s) and ' + backup.savings.contributions.length + ' contribution(s).';
+        backup.savings.pots.length + ' pot(s) and ' + backup.savings.contributions.length + ' contribution/withdrawal entries.';
     });
 
     // Returns the expenses from a backup file, or null if the file isn't a valid backup.
@@ -2767,7 +2818,7 @@
           stopEdit();
           render();
           backupMessage.textContent = 'Imported ' + expenses.length + ' expense(s)' +
-            (savings === undefined ? '' : ', ' + savings.pots.length + ' pot(s) and ' + savings.contributions.length + ' contribution(s)') +
+            (savings === undefined ? '' : ', ' + savings.pots.length + ' pot(s) and ' + savings.contributions.length + ' contribution/withdrawal entries') +
             ' from "' + file.name + '".';
         }
         importFile.value = '';
