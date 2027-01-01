@@ -75,3 +75,8 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; }
 .hundred span { aspect-ratio:1; border-radius:50%; background:var(--line); } .hundred .in { background:var(--good); }
 table { border-collapse:collapse; } th, td { text-align:left; padding:.3rem .6rem .3rem 0; border-bottom:1px solid var(--line); }
 tr.good td:last-child { color:var(--good); font-weight:700; } tr.bad td:last-child { color:var(--bad); font-weight:700; }
+.panel:has(> .coach[hidden]) { display:none; }
+.coach h3 { margin-top:0; }
+.bubble { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:.5rem .75rem; margin:.4rem 2rem .4rem 0; }
+.bubble.me { background:var(--accent); border-color:var(--accent); color:#fff; margin:.4rem 0 .4rem 2rem; }
+.coach input { flex:1; min-width:0; font:inherit; padding:.55rem .7rem; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }

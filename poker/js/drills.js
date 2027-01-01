@@ -1,10 +1,12 @@
-import { RANKS, freshDeck, shuffle, evaluate, categoryOf, rankOf } from './cards.js';
+import { RANKS, SUITS, suitOf, freshDeck, shuffle, evaluate, categoryOf, rankOf } from './cards.js';
 import { OPEN, RERAISE, CALL_RAISE, BB_DEFEND, SEATS, handName, inTop, draws } from './odds.js';
 import { h, cardsEl, explain, progress, save } from './ui.js';
 import { hundredTimes } from './visuals.js';
+import { coachBox } from './chat.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const pct = x => `${Math.round(x * 100)}%`;
+const say = cs => cs.map(c => (RANKS[rankOf(c)] === 'T' ? '10' : RANKS[rankOf(c)]) + SUITS[suitOf(c)]).join(' ');
 
 function grid(raise, call, mine) {
   const cells = [];
@@ -31,6 +33,8 @@ function startingHand() {
       facing ? 'One player has raised to 6 chips. What do you do?' : 'Everyone before you folded. What do you do?'), cardsEl(hole)],
     choices: facing ? ['Fold', 'Call', 'Raise'] : ['Fold', 'Raise'],
     answer,
+    facts: `Six-player table. Your seat: ${SEATS[seat]}. Your cards: ${say(hole)} (${name}). ${facing ? 'One player raised to 6 chips (big blind is 2).' : 'Everyone before you folded.'}
+Correct choice according to the app's starting-hand chart: ${answer}.`,
     why: () => [h('p', {}, explain(facing
       ? 'Against a raise you need better cards than when you open, because the raiser has already shown strength.'
       : 'The later your position, the more hands you can raise with, because fewer players are left who could have something better.')),
@@ -66,6 +70,10 @@ function callOrFold() {
       h('p', {}, 'Your cards ', cardsEl(q.hole)), h('p', {}, 'Shared cards ', cardsEl(q.board))],
     choices: ['Fold', 'Call'],
     answer: q.chance > q.need ? 'Call' : 'Fold',
+    facts: `Your cards: ${say(q.hole)}. Shared cards: ${say(q.board)}. The opponent has at least a pair; you only win by making a straight or flush.
+Pot before their bet: ${q.pot}. Their bet: ${q.bet}. ${q.flop ? 'They are all in, so two more cards are coming.' : 'One more card is coming.'}
+Helpful cards: ${q.outs.length} (${say(q.outs)}). Chance to win: ${pct(q.chance)}. Chance needed to break even: ${q.bet} / ${total + q.bet} = ${pct(q.need)}.
+Correct choice: ${q.chance > q.need ? 'Call' : 'Fold'}.`,
     why: () => h('div', {},
       h('h3', {}, `1. ${q.outs.length} cards help you`), cardsEl(q.outs),
       h('p', {}, `Quick sum: ${q.outs.length} × ${q.flop ? 4 : 2} = about ${q.outs.length * (q.flop ? 4 : 2)}% (exact: ${pct(q.chance)}).`),
@@ -99,6 +107,8 @@ function chances() {
       h('p', {}, 'You ', cardsEl(a)), h('p', {}, 'Them ', cardsEl(b)), flop && h('p', {}, 'Shared cards ', cardsEl(board))],
     choices: all.slice(start, start + 4).map(x => `${x}%`),
     answer: `${right}%`,
+    facts: `Both hands are face up and there is no more betting. Your cards: ${say(a)}. Their cards: ${say(b)}. Shared cards: ${flop ? say(board) : 'none dealt yet'}.
+You win about ${right}% of the time.`,
     why: () => h('p', {}, `You win about ${right}% of the time. ${shape}`),
   };
 }
@@ -119,12 +129,17 @@ export function drillsPage(el, which) {
     })));
     return;
   }
-  let streak = 0;
+  let streak = 0, coach = null;
   const next = () => {
+    coach?.close();
     const q = drill.make();
+    let picked = null;
+    const chat = coach = coachBox(() => `Drill: ${drill.title}\n${q.facts}\nChoices: ${q.choices.join(', ')}.\n${
+      picked ? `The player has answered: ${picked}.` : 'The player has NOT answered yet.'}`);
     const result = h('div', { 'aria-live': 'polite' });
     const buttons = q.choices.map(c => h('button', { onclick: () => {
       const ok = c === q.answer;
+      picked = c; chat.answered();
       const r = progress.drills[which] ||= { right: 0, total: 0 };
       r.total++; if (ok) r.right++; save();
       streak = ok ? streak + 1 : 0;
@@ -134,7 +149,9 @@ export function drillsPage(el, which) {
         h('button', { class: 'primary', onclick: next }, 'Next question'), h('div', {}, q.why()));
     } }, c));
     el.replaceChildren(h('p', {}, h('a', { href: '#drills' }, '← All drills')), h('h1', {}, drill.title),
-      h('div', { class: 'panel' }, q.question, h('div', { class: 'row' }, buttons), result));
+      h('div', { class: 'panel' }, q.question, h('div', { class: 'row' }, buttons), result),
+      h('div', { class: 'panel' }, chat.el));
   };
   next();
+  return () => coach?.close();
 }
