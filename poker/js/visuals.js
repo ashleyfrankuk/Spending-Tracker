@@ -24,6 +24,41 @@ export function raiseOrCall() {
 const DRAWS = [['Four of one suit', 9, 'Ah 7h', 'Kh 2h 9c'], ['Four in a row', 8, '9s 8d', '7h 6c 2s'], ['Gap in the middle', 4, '9s 8d', '6h 5c 2s']];
 const BETS = [['Small bet', 25], ['Half the pot', 50], ['Same as the pot', 100]];
 
+// "Play the same hand over and over": money out against money back.
+const money = (out, back) => h('div', { class: `note ${back >= out ? 'good' : 'mistake'}` },
+  h('div', {}, `You pay out: ${out}`), h('div', {}, `You get back: ${back}`),
+  h('strong', {}, back >= out ? `${back - out} UP → call` : `${out - back} DOWN → fold`));
+
+function fiveTimes(bet) {
+  const back = 100 + bet * 2;
+  return h('div', {},
+    h('h3', {}, `They bet ${bet}. You pay ${bet} each time.`),
+    h('div', { class: 'five' }, [1, 2, 3, 4, 5].map(n => h('div', { class: n === 5 ? 'won' : '' },
+      h('small', {}, `Try ${n}`), h('b', {}, n === 5 ? '✓' : '✗'), h('small', {}, n === 5 ? `win ${back}` : `−${bet}`)))),
+    money(bet * 5, back));
+}
+
+export function hundredTimes(bet, final, chance) {
+  const wins = Math.round(chance * 100);
+  return h('div', {},
+    h('p', {}, `Imagine playing this exact spot 100 times. You win about ${wins} of them (green).`),
+    h('div', { class: 'hundred', role: 'img', 'aria-label': `${wins} wins in 100` },
+      Array.from({ length: 100 }, (_, i) => h('span', { class: i < wins ? 'in' : '' }))),
+    h('p', { class: 'muted' }, `Pay ${bet} × 100 times. Collect ${final} × ${wins} wins.`),
+    money(bet * 100, final * wins));
+}
+
+function cheatSheet() {
+  const row = (bet, coins, call) => h('tr', { class: call ? 'good' : 'bad' },
+    h('td', {}, bet), h('td', {}, '🪙'.repeat(coins)), h('td', {}, call ? '✓ Call' : '✗ Fold'));
+  return h('div', {},
+    h('h3', {}, 'At the table'),
+    h('p', {}, 'Waiting on the very last card, with four of one suit, or four in a row that is open at both ends:'),
+    h('table', {}, h('tr', {}, h('th', {}, 'Their bet'), h('th', {}), h('th', {}, 'Do this')),
+      row('A quarter of the pot', 1, true), row('Half the pot', 2, false), row('The whole pot', 4, false)),
+    h('p', { class: 'muted' }, 'A starting rule. If you expect them to pay you a lot more when you hit, you can call a bit more often.'));
+}
+
 export function priceOfCalling() {
   let draw = 0, bet = 1;
   const out = h('div', { 'aria-live': 'polite' });
@@ -61,8 +96,14 @@ export function priceOfCalling() {
   }
   draw_();
   return h('div', {},
-    h('p', {}, h('strong', {}, 'The rule: only call if your chance of winning is bigger than your share of the pot.')),
-    h('p', { class: 'muted' }, 'Tap to try it. The pot is 100 and one card is still to come.'),
+    h('p', {}, h('strong', {}, 'Think of it like a raffle ticket: is the prize big enough for what the ticket costs?')),
+    h('p', {}, 'You have four hearts and need one more, with one card to come. You’ll get it about 1 time in 5. The pot is 100. So play it 5 times:'),
+    fiveTimes(50), fiveTimes(25),
+    h('p', {}, h('strong', {}, 'Same cards, different price, different answer.')),
+    cheatSheet(),
+    h('h3', {}, 'Try other bets and hands'),
+    h('p', { class: 'muted' }, 'The pot is 100 and one card is still to come.'),
     h('p', {}, 'What you’re hoping for'), drawPick.el,
-    h('p', {}, 'How much they bet'), betPick.el, out);
+    h('p', {}, 'How much they bet'), betPick.el, out,
+    h('p', {}, h('a', { href: '#drills-price' }, 'Practise it: “Is the call worth it?” →')));
 }

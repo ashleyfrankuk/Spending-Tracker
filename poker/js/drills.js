@@ -1,6 +1,7 @@
 import { RANKS, freshDeck, shuffle, evaluate, categoryOf, rankOf } from './cards.js';
 import { OPEN, RERAISE, CALL_RAISE, BB_DEFEND, SEATS, handName, inTop, draws } from './odds.js';
 import { h, cardsEl, explain, progress, save } from './ui.js';
+import { hundredTimes } from './visuals.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const pct = x => `${Math.round(x * 100)}%`;
@@ -65,11 +66,11 @@ function callOrFold() {
       h('p', {}, 'Your cards ', cardsEl(q.hole)), h('p', {}, 'Shared cards ', cardsEl(q.board))],
     choices: ['Fold', 'Call'],
     answer: q.chance > q.need ? 'Call' : 'Fold',
-    why: () => h('ol', {},
-      h('li', {}, `Cards that help you: ${q.outs.length}. `, cardsEl(q.outs)),
-      h('li', {}, `Shortcut: multiply by ${q.flop ? 4 : 2} → about ${q.outs.length * (q.flop ? 4 : 2)}% to win (exact: ${pct(q.chance)}).`),
-      h('li', {}, `Price: pay ${q.bet} to end up with a pot of ${total + q.bet}. ${q.bet} ÷ ${total + q.bet} = ${pct(q.need)}.`),
-      h('li', {}, q.chance > q.need ? `You win ${pct(q.chance)}, more than the ${pct(q.need)} you need. Call.` : `You win ${pct(q.chance)}, less than the ${pct(q.need)} you need. Fold.`)),
+    why: () => h('div', {},
+      h('h3', {}, `1. ${q.outs.length} cards help you`), cardsEl(q.outs),
+      h('p', {}, `Quick sum: ${q.outs.length} × ${q.flop ? 4 : 2} = about ${q.outs.length * (q.flop ? 4 : 2)}% (exact: ${pct(q.chance)}).`),
+      h('h3', {}, '2. Is the prize worth the ticket?'),
+      hundredTimes(q.bet, total + q.bet, q.chance)),
   };
 }
 
