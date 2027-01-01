@@ -17,4 +17,4 @@ winning chance against a guess at what opponents hold. Progress is kept in the b
 - `js/odds.js` – starting-hand charts, winning chances, draw counting
 - `js/game.js` – table rules, betting and split pots
 - `js/coach.js` – advice and computer opponents
-- `js/play.js`, `js/drills.js`, `js/learn.js`, `js/words.js` – screens and lesson text
+- `js/play.js`, `js/drills.js`, `js/learn.js`, `js/visuals.js`, `js/words.js` – screens and lessons
